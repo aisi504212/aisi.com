@@ -1,0 +1,22 @@
+name: Deploy dn-trade API to Deno Deploy
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dn-trade-api/**"
+      - ".github/workflows/deploy-dn-trade-api.yml"
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy
+        uses: denoland/deployctl@v1
+        with:
+          project: dn-trade-board
+          entrypoint: main.ts
+          root: dn-trade-api
