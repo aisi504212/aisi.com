@@ -11,4 +11,4 @@ BOOT_EDITORS = "b516b1df8d9986c5b3871fe6fe13c45cc989aaf49c725a74fcd8ab5d70922967
 # then paste id below
 [[kv_namespaces]]
 binding = "BOARD"
-id = "REPLACE_ME"
+id = "5210de7addee44cd8e807fbd56ad7721"
