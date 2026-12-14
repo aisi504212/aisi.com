@@ -9,7 +9,7 @@
   .hint { max-width: 720px; margin: 18px auto 8px; padding: 0 16px; color: #c5d2dc; font-size: 15px; line-height: 1.6; }
   .actions, .authbar, .adminbar { max-width: 720px; margin: 10px auto 0; padding: 0 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   button, .fileish { border: 0; border-radius: 8px; padding: 12px 18px; font-size: 16px; font-family: inherit; cursor: pointer; }
-  #saveBtn { background: #d4a24a; color: #1b2430; font-weight: 700; }
+  #saveBtn, #copyBtn { background: #d4a24a; color: #1b2430; font-weight: 700; }
   #saveNet, #loginBtn, #addEditorBtn { background: #3d7ea6; color: #fff; font-weight: 700; }
   #addSell, #addBuy, #addSold, #delSell, #delBuy, #logoutBtn, #revokeBtn { background: #243646; color: #f4efe4; }
   input[type="text"], input[type="password"] {
@@ -82,6 +82,7 @@
 
   <div class="actions">
     <button id="saveBtn" type="button">保存为图片</button>
+    <button id="copyBtn" type="button">复制图片</button>
     <button id="saveNet" type="button" hidden>保存到网上</button>
     <button id="addSell" type="button" hidden>出售加一行</button>
     <button id="addBuy" type="button" hidden>购买加一行</button>
@@ -150,9 +151,9 @@
     if (role === "admin") {
       el.textContent = "管理员模式：可以改已有内容、加行，并删指定的那一行，比如第一行。出售里某一行成交了，点那一行右边的「已售」，它会移到最后的「已售出」。标错了可以在「已售出」里点「放回出售」。改完点「保存到网上」。下面可以给别人发授权码；被授权的人只能添加新行。";
     } else if (role === "editor") {
-      el.textContent = "已授权：只能添加新的出售/购买行，不能改或删已经有的内容。加完点「保存到网上」。任何人仍可「保存为图片」。";
+      el.textContent = "已授权：只能添加新的出售/购买行，不能改或删已经有的内容。加完点「保存到网上」。任何人仍可「保存为图片」或「复制图片」。";
     } else {
-      el.textContent = "现在是只看模式。需要添加信息的人，向群主要授权码，在上面输入后点「授权进入」。点「保存为图片」可生成发群用的图。";
+      el.textContent = "现在是只看模式。需要添加信息的人，向群主要授权码，在上面输入后点「授权进入」。点「保存为图片」可生成发群用的图，点「复制图片」可直接复制这张图，粘贴到微信。";
     }
   }
 
@@ -572,6 +573,77 @@
       renderBoard();
       setStatus("已保存到网上，其他人刷新就能看到");
     } catch (e) { setError(e.message); setStatus(""); }
+  });
+
+  // 生成和「保存为图片」一样的清单图：只截 board，操作按钮、登录栏、空的已售出提示由 body.capturing 隐藏
+  function captureBoardBlob() {
+    var active = document.activeElement;
+    if (active && active.blur) active.blur();
+    document.body.classList.add("capturing");
+    return html2canvas(boardEl, { backgroundColor: "#14202b", scale: 2, useCORS: true }).then(function (canvas) {
+      document.body.classList.remove("capturing");
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) { if (blob) resolve(blob); else reject(new Error("toBlob failed")); }, "image/png");
+      });
+    }).catch(function (e) {
+      document.body.classList.remove("capturing");
+      throw e;
+    });
+  }
+
+  function showShot(blob, text) {
+    var img = document.getElementById("shot");
+    if (img.dataset.objurl) { URL.revokeObjectURL(img.dataset.objurl); delete img.dataset.objurl; }
+    var url = URL.createObjectURL(blob);
+    img.src = url;
+    img.dataset.objurl = url;
+    document.getElementById("resultText").textContent = text;
+    document.getElementById("result").hidden = false;
+    document.getElementById("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function copyUnsupported(reason) {
+    // 不假装成功：生成同一张图放到下面，让用户长按或改用「保存为图片」
+    setStatus("");
+    captureBoardBlob().then(function (blob) {
+      showShot(blob, "图片已生成，但没有复制。请长按下面这张图复制或保存，再发到微信。");
+      setError(reason + "，没有复制成功。请改用「保存为图片」，或长按下面生成的图。");
+    }).catch(function () {
+      setError(reason + "，没有复制成功。请改用「保存为图片」。");
+    });
+  }
+
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var btn = this;
+    setError(""); setStatus("");
+    if (!window.isSecureContext || !navigator.clipboard || typeof navigator.clipboard.write !== "function" || typeof window.ClipboardItem !== "function") {
+      copyUnsupported("当前浏览器不支持复制图片");
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "正在复制…";
+    // 把生成图片的 Promise 直接交给 ClipboardItem，这样在 Safari 等浏览器里仍算用户点击触发
+    var blobPromise = captureBoardBlob();
+    blobPromise.catch(function () {});
+    var p;
+    try {
+      p = navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })]);
+    } catch (e) {
+      p = Promise.reject(e);
+    }
+    p.then(function () {
+      btn.disabled = false;
+      btn.textContent = "复制图片";
+      setStatus("图片已复制，可以直接粘贴到微信。");
+    }).catch(function () {
+      btn.disabled = false;
+      btn.textContent = "复制图片";
+      blobPromise.then(function () {
+        copyUnsupported("这个浏览器没有允许复制图片");
+      }, function () {
+        setError("图片没有生成成功，请再点一次，或改用「保存为图片」。");
+      });
+    });
   });
 
   document.getElementById("saveBtn").addEventListener("click", function () {
