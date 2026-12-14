@@ -1,0 +1,14 @@
+要把「授权后大家看到同一份清单」真正打通，需要免费云函数一次（GitHub Pages 本身不能校验密码）。
+
+推荐 Cloudflare Workers（免费，长期）：
+1. 用 GitHub 账号 aisi504212 打开 https://dash.cloudflare.com 注册/登录（可 Sign in with GitHub）
+2. 在 Workers 里创建 API Token（Edit Cloudflare Workers）
+3. 告诉我「Cloudflare 好了」，或把 Account ID + API Token 交给我（不要发到群里）
+4. 我就可以把 API 部署到 https://dn-trade-board.aisi504212.workers.dev 并完成联调
+
+备选 Deno Deploy（可用，但官方写明 2027-04 停服）：
+1. https://dash.deno.com 用 GitHub 登录
+2. 新建项目名 dn-trade-board，关联仓库 aisi504212/aisi.com，模式选 GitHub Actions
+3. 关联后重跑 Action 即可
+
+本地服务端权限校验已经全部通过：访客只读、编辑只能追加、管理员可改删与授权/取消。

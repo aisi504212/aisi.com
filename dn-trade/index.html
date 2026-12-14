@@ -108,7 +108,7 @@
 <script src="./html2canvas.min.js"></script>
 <script>
 (function () {
-  var API_BASE = window.DN_TRADE_API || localStorage.getItem("dn-trade-api") || "https://dn-trade-board.deno.dev";
+  var API_BASE = window.DN_TRADE_API || localStorage.getItem("dn-trade-api") || "https://dn-trade-board.aisi504212.workers.dev";
   var SESSION_KEY = "dn-trade-session-v2";
   var boardEl = document.getElementById("board");
   var sellBody = document.getElementById("sellBody");
@@ -248,7 +248,7 @@
         board = await res.json();
         lockedSell = board.sell.length;
         lockedBuy = board.buy.length;
-        setStatus("已加载备用清单（接口暂不可用）");
+        setStatus("清单已显示。共用保存接口还没接通时，授权登录和保存到网上不可用；仍可保存为图片。");
       } catch (e2) {
         setError("清单加载失败");
         return;

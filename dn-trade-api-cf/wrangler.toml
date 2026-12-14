@@ -1,0 +1,14 @@
+name = "dn-trade-board"
+main = "src/worker.js"
+compatibility_date = "2024-12-01"
+workers_dev = true
+
+[vars]
+ADMIN_HASH = "8963b3ac044f8439489c57d51c710299a99fa8091b0362fb672e9ec4932950fc"
+BOOT_EDITORS = "b516b1df8d9986c5b3871fe6fe13c45cc989aaf49c725a74fcd8ab5d70922967|测试编辑"
+
+# Create KV once: npx wrangler kv namespace create BOARD
+# then paste id below
+[[kv_namespaces]]
+binding = "BOARD"
+id = "REPLACE_ME"
