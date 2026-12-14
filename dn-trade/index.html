@@ -10,7 +10,7 @@
   .actions { max-width: 720px; margin: 10px auto 0; padding: 0 16px; display: flex; gap: 10px; flex-wrap: wrap; }
   button { border: 0; border-radius: 8px; padding: 12px 18px; font-size: 18px; font-family: inherit; cursor: pointer; }
   #saveBtn { background: #d4a24a; color: #1b2430; font-weight: 700; }
-  #addSell, #addBuy { background: #243646; color: #f4efe4; }
+  #addSell, #addBuy, #delSell, #delBuy { background: #243646; color: #f4efe4; }
   .board { width: min(720px, calc(100% - 24px)); margin: 12px auto 24px; background: #14202b; }
   .head { background: #1e3a4c; padding: 28px 40px 22px; border-bottom: 6px solid #d4a24a; }
   .guarantee { margin: 0 0 8px; color: #f0c36a; font-size: 26px; font-weight: 700; }
@@ -42,9 +42,13 @@
 </style>
 </head>
 <body>
-  <div class="hint">点下面图里的文字就能改。改完点「保存为图片」，页面会生成一张图。电脑上会自动下载；手机上如果没有自动下载，长按生成的图片保存。</div>
+  <div class="hint">点下面图里的文字就能改。信息多了，点「出售加一行」或「购买加一行」。改完点「保存为图片」，页面会生成一张图。电脑上会自动下载；手机上如果没有自动下载，长按生成的图片保存。</div>
   <div class="actions">
     <button id="saveBtn" type="button">保存为图片</button>
+    <button id="addSell" type="button">出售加一行</button>
+    <button id="addBuy" type="button">购买加一行</button>
+    <button id="delSell" type="button">出售删最后一行</button>
+    <button id="delBuy" type="button">购买删最后一行</button>
   </div>
   <div class="board" id="board">
     <div class="head">
@@ -201,6 +205,79 @@
   board.addEventListener("input", function () {
     try { localStorage.setItem(key, board.innerHTML); } catch (e) {}
   });
+
+
+  function saveBoard() {
+    try { localStorage.setItem(key, board.innerHTML); } catch (e) {}
+  }
+
+  function sectionTable(kind) {
+    var bar = board.querySelector(kind === "sell" ? ".bar.sell" : ".bar.buy");
+    if (!bar) return null;
+    var sec = bar.parentElement;
+    return sec ? sec.querySelector("table") : null;
+  }
+
+  function dataRows(table) {
+    return Array.prototype.filter.call(table.querySelectorAll("tr"), function (row) {
+      return row.querySelector("td");
+    });
+  }
+
+  function nextNumber(table) {
+    var rows = dataRows(table);
+    var max = 0;
+    rows.forEach(function (row) {
+      var text = row.children[0] ? row.children[0].textContent.trim() : "";
+      var m = text.match(/^(\d+)/);
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    });
+    return Math.max(max, rows.length) + 1;
+  }
+
+  function addRow(kind) {
+    var table = sectionTable(kind);
+    if (!table) return;
+    var row = document.createElement("tr");
+    var n = nextNumber(table);
+    var cells = [
+      n + ". 内容",
+      "xx元",
+      "xxx"
+    ];
+    cells.forEach(function (text, i) {
+      var td = document.createElement("td");
+      td.setAttribute("contenteditable", "true");
+      if (i === 1) td.className = "price";
+      td.textContent = text;
+      row.appendChild(td);
+    });
+    table.appendChild(row);
+    saveBoard();
+    var first = row.children[0];
+    if (first) {
+      first.focus();
+      var range = document.createRange();
+      range.selectNodeContents(first);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }
+
+  function deleteLastRow(kind) {
+    var table = sectionTable(kind);
+    if (!table) return;
+    var rows = dataRows(table);
+    if (rows.length <= 1) return;
+    rows[rows.length - 1].remove();
+    saveBoard();
+  }
+
+  document.getElementById("addSell").addEventListener("click", function () { addRow("sell"); });
+  document.getElementById("addBuy").addEventListener("click", function () { addRow("buy"); });
+  document.getElementById("delSell").addEventListener("click", function () { deleteLastRow("sell"); });
+  document.getElementById("delBuy").addEventListener("click", function () { deleteLastRow("buy"); });
 
   document.getElementById("saveBtn").addEventListener("click", function () {
     var btn = this;
