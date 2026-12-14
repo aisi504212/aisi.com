@@ -55,22 +55,19 @@
     <div class="sec">
       <div class="bar sell" contenteditable="true">出售</div>
       <table>
-        <tr><th>内容</th><th>区服</th><th>价格</th><th>微信</th></tr>
+        <tr><th>内容</th><th>价格</th><th>微信</th></tr>
         <tr>
           <td contenteditable="true">1. 金币 5000万</td>
-          <td contenteditable="true">经典大区</td>
           <td class="price" contenteditable="true">xx元</td>
           <td contenteditable="true">xxx</td>
         </tr>
         <tr>
           <td contenteditable="true">2. 装备 XX +12</td>
-          <td contenteditable="true">经典大区</td>
           <td class="price" contenteditable="true">xx元</td>
           <td contenteditable="true">xxx</td>
         </tr>
         <tr>
           <td contenteditable="true">3. 账号出售 职业 / 等级</td>
-          <td contenteditable="true">经典大区</td>
           <td class="price" contenteditable="true">xx元</td>
           <td contenteditable="true">xxx</td>
         </tr>
@@ -80,16 +77,14 @@
     <div class="sec">
       <div class="bar buy" contenteditable="true">购买</div>
       <table>
-        <tr><th>内容</th><th>区服</th><th>价格</th><th>微信</th></tr>
+        <tr><th>内容</th><th>价格</th><th>微信</th></tr>
         <tr>
           <td contenteditable="true">1. 金币 1亿</td>
-          <td contenteditable="true">经典大区</td>
           <td class="price" contenteditable="true">xx元</td>
           <td contenteditable="true">xxx</td>
         </tr>
         <tr>
           <td contenteditable="true">2. 装备 XX +13</td>
-          <td contenteditable="true">经典大区</td>
           <td class="price" contenteditable="true">面议</td>
           <td contenteditable="true">xxx</td>
         </tr>
@@ -97,7 +92,6 @@
     </div>
 
     <div class="foot">
-      <p contenteditable="true">需要担保请找我，担保费统一 5 元。</p>
       <p contenteditable="true">也可以双方自行交易，风险自负。</p>
       <p class="gold" contenteditable="true">账号出售只写职业、等级，不要写密码。</p>
     </div>
@@ -171,6 +165,37 @@
       board.innerHTML = htmlNew;
       try { localStorage.setItem(key, board.innerHTML); } catch (e) {}
     }
+  } catch (e) {}
+
+
+  try {
+    board.querySelectorAll("table").forEach(function (table) {
+      var head = table.querySelector("tr");
+      if (!head) return;
+      var idx = -1;
+      Array.prototype.forEach.call(head.children, function (cell, i) {
+        if (cell.textContent.trim() === "区服") idx = i;
+      });
+      if (idx < 0) return;
+      Array.prototype.forEach.call(table.querySelectorAll("tr"), function (row) {
+        if (row.children[idx]) row.children[idx].remove();
+      });
+    });
+    try { localStorage.setItem(key, board.innerHTML); } catch (e) {}
+  } catch (e) {}
+
+
+  try {
+    var foot = board.querySelector(".foot");
+    if (foot) {
+      Array.prototype.slice.call(foot.querySelectorAll("p")).forEach(function (p) {
+        var t = p.textContent.replace(/\s+/g, "");
+        if (t.indexOf("担保费统一") !== -1 || t.indexOf("需要担保请找我") !== -1 || t === "看中哪一条，直接加对方微信。") {
+          p.remove();
+        }
+      });
+    }
+    try { localStorage.setItem(key, board.innerHTML); } catch (e) {}
   } catch (e) {}
 
   board.addEventListener("input", function () {
