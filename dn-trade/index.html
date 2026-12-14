@@ -27,6 +27,11 @@
   .bar { border-radius: 8px; padding: 8px 16px; font-size: 26px; font-weight: 700; color: #fff; }
   .sell { background: #b4533a; }
   .buy { background: #2f6f62; }
+  .sold { background: #5b6470; }
+  .soldtag { display: inline-block; background: #b4533a; color: #fff; font-size: 18px; font-weight: 700; padding: 3px 12px; border-radius: 6px; white-space: nowrap; }
+  tr.soldrow td:first-child { color: #c9d3dc; }
+  .soldempty { color: #8aa0b2; font-size: 16px; padding: 12px 12px 4px; }
+  body.capturing .soldempty, body.capturing #soldSec.sold-empty { display: none !important; }
   table { width: 100%; border-collapse: separate; border-spacing: 0 8px; }
   th { text-align: left; color: #8aa0b2; font-size: 16px; font-weight: 400; padding: 4px 12px; }
   td { background: #1c2c3a; padding: 14px 12px; font-size: 22px; }
@@ -52,6 +57,7 @@
     .head, .foot { padding-left: 20px; padding-right: 20px; }
     .sec { margin-left: 14px; margin-right: 14px; }
     td { font-size: 16px; padding: 10px 8px; }
+    td.rowdel button { display: block; margin: 3px 0; padding: 6px 8px; font-size: 13px; }
   }
 </style>
 </head>
@@ -99,6 +105,14 @@
         <tbody id="buyBody"></tbody>
       </table>
     </div>
+    <div class="sec" id="soldSec" hidden>
+      <div class="bar sold" id="soldTitle">已售出</div>
+      <table>
+        <tr id="soldHead"><th>内容</th><th>价格</th><th>状态</th><th class="rowdel" id="soldDelHead" hidden></th></tr>
+        <tbody id="soldBody"></tbody>
+      </table>
+      <div class="soldempty" id="soldEmpty" hidden>还没有已售出的记录。出售或购买里某一行成交后，点那一行右边的「已售」，再点「保存到网上」。</div>
+    </div>
     <div class="foot" id="foot"></div>
   </div>
 
@@ -115,6 +129,8 @@
   var boardEl = document.getElementById("board");
   var sellBody = document.getElementById("sellBody");
   var buyBody = document.getElementById("buyBody");
+  var soldBody = document.getElementById("soldBody");
+  var soldSec = document.getElementById("soldSec");
   var foot = document.getElementById("foot");
   var role = "viewer";
   var token = "";
@@ -128,7 +144,7 @@
   function hintForRole() {
     var el = document.getElementById("hint");
     if (role === "admin") {
-      el.textContent = "管理员模式：可以改已有内容、加行，并删指定的那一行，比如第一行。改完点「保存到网上」。下面可以给别人发授权码；被授权的人只能添加新行。";
+      el.textContent = "管理员模式：可以改已有内容、加行，并删指定的那一行，比如第一行。某一行成交了，点那一行右边的「已售」，它会移到最下面的「已售出」；标错了可以在「已售出」里点「放回」。改完点「保存到网上」。下面可以给别人发授权码；被授权的人只能添加新行。";
     } else if (role === "editor") {
       el.textContent = "已授权：只能添加新的出售/购买行，不能改或删已经有的内容。加完点「保存到网上」。任何人仍可「保存为图片」。";
     } else {
@@ -161,7 +177,8 @@
     var cls = locked ? " locked" : "";
     var del = "";
     if (role === "admin") {
-      del = '<td class="rowdel"><button type="button" data-del-kind="' + kind + '" data-del-idx="' + idx + '">删除</button></td>';
+      del = '<td class="rowdel"><button type="button" data-sold-kind="' + kind + '" data-sold-idx="' + idx + '" title="这一行已成交，移到已售出">已售</button> ' +
+        '<button type="button" data-del-kind="' + kind + '" data-del-idx="' + idx + '">删除</button></td>';
     }
     return '<tr class="' + cls + '" data-kind="' + kind + '" data-idx="' + idx + '">' +
       '<td contenteditable="' + ce + '">' + escapeHtml(row.content) + "</td>" +
@@ -171,8 +188,66 @@
       "</tr>";
   }
 
+  function soldList() {
+    if (!board) return [];
+    if (!Array.isArray(board.sold)) board.sold = [];
+    return board.sold;
+  }
+
+  function soldRowHtml(row, idx) {
+    var ops = "";
+    if (role === "admin") {
+      var back = row.from === "buy" ? "放回购买" : "放回出售";
+      ops = '<td class="rowdel"><button type="button" data-unsold-idx="' + idx + '">' + back + '</button> ' +
+        '<button type="button" data-solddel-idx="' + idx + '">删除</button></td>';
+    }
+    var ce = role === "admin" ? "true" : "false";
+    return '<tr class="soldrow" data-kind="sold" data-idx="' + idx + '" data-from="' + (row.from === "buy" ? "buy" : "sell") + '" data-wechat="' + escapeHtml(row.wechat || "") + '">' +
+      '<td contenteditable="' + ce + '">' + escapeHtml(row.content) + "</td>" +
+      '<td class="price" contenteditable="' + ce + '">' + escapeHtml(row.price) + "</td>" +
+      '<td><span class="soldtag">已售出</span></td>' +
+      ops +
+      "</tr>";
+  }
+
+  function renderSold() {
+    var sold = soldList();
+    var isAdmin = role === "admin";
+    soldBody.innerHTML = sold.map(soldRowHtml).join("");
+    soldSec.hidden = sold.length === 0 && !isAdmin;
+    soldSec.classList.toggle("sold-empty", sold.length === 0);
+    document.getElementById("soldEmpty").hidden = !(isAdmin && sold.length === 0);
+    document.getElementById("soldHead").hidden = sold.length === 0;
+    document.getElementById("soldDelHead").hidden = !isAdmin;
+
+    soldSec.querySelectorAll("[data-unsold-idx]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var idx = parseInt(btn.getAttribute("data-unsold-idx"), 10);
+        board = readBoardFromDom();
+        var row = board.sold[idx];
+        if (!row) return;
+        var kind = row.from === "buy" ? "buy" : "sell";
+        board.sold.splice(idx, 1);
+        board[kind].push({ content: row.content, price: row.price, wechat: row.wechat });
+        setError("");
+        renderBoard();
+        setStatus("已放回「" + (kind === "buy" ? "购买" : "出售") + "」最后一行，微信号也恢复了。确认后点「保存到网上」。");
+      });
+    });
+    soldSec.querySelectorAll("[data-solddel-idx]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var idx = parseInt(btn.getAttribute("data-solddel-idx"), 10);
+        board = readBoardFromDom();
+        board.sold.splice(idx, 1);
+        setError("");
+        renderBoard();
+        setStatus("已删掉这条已售出记录。确认后点「保存到网上」。");
+      });
+    });
+  }
+
   function escapeHtml(s) {
-    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   }
 
   function renderBoard() {
@@ -185,6 +260,25 @@
     boardEl.querySelectorAll("[data-k]").forEach(function (el) { el.setAttribute("contenteditable", titleEditable); });
     sellBody.innerHTML = board.sell.map(function (r, i) { return rowHtml(r, i, "sell"); }).join("");
     buyBody.innerHTML = board.buy.map(function (r, i) { return rowHtml(r, i, "buy"); }).join("");
+    boardEl.querySelectorAll("[data-sold-idx]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var kind = btn.getAttribute("data-sold-kind") === "buy" ? "buy" : "sell";
+        var idx = parseInt(btn.getAttribute("data-sold-idx"), 10);
+        board = readBoardFromDom();
+        var rows = board[kind];
+        if (!rows[idx]) return;
+        if (rows.length <= 1) {
+          setError((kind === "buy" ? "购买" : "出售") + "至少保留一行");
+          return;
+        }
+        var row = rows.splice(idx, 1)[0];
+        soldList().push({ content: row.content, price: row.price, wechat: row.wechat, from: kind });
+        setError("");
+        renderBoard();
+        setStatus("已把这一行移到「已售出」。确认后点「保存到网上」，别人刷新才会看到。");
+      });
+    });
+    renderSold();
     var showDel = role === "admin";
     document.getElementById("sellDelHead").hidden = !showDel;
     document.getElementById("buyDelHead").hidden = !showDel;
@@ -222,6 +316,15 @@
         };
       });
     }
+    var sold = Array.prototype.map.call(soldBody.querySelectorAll("tr"), function (tr) {
+      var tds = tr.querySelectorAll("td");
+      return {
+        content: (tds[0] && tds[0].textContent || "").trim(),
+        price: (tds[1] && tds[1].textContent || "").trim(),
+        wechat: (tr.getAttribute("data-wechat") || "").trim(),
+        from: tr.getAttribute("data-from") === "buy" ? "buy" : "sell",
+      };
+    });
     var footPs = Array.prototype.map.call(foot.querySelectorAll("p"), function (p) { return p.textContent.trim(); });
     return {
       version: 1,
@@ -231,6 +334,7 @@
       buyTitle: boardEl.querySelector('[data-k="buyTitle"]').textContent.trim(),
       sell: readRows(sellBody),
       buy: readRows(buyBody),
+      sold: sold,
       footer: footPs,
     };
   }
@@ -263,6 +367,7 @@
     try {
       var data = await api("/api/board");
       board = data.board;
+      soldList();
       lockedSell = board.sell.length;
       lockedBuy = board.buy.length;
       setStatus("已同步网上清单");
@@ -270,6 +375,7 @@
       try {
         var res = await fetch("./data.json", { cache: "no-store" });
         board = await res.json();
+        soldList();
         lockedSell = board.sell.length;
         lockedBuy = board.buy.length;
         setStatus("清单已显示。共用保存接口还没接通时，授权登录和保存到网上不可用；仍可保存为图片。");
@@ -379,6 +485,7 @@
       var payload = readBoardFromDom();
       var data = await api("/api/save", { method: "POST", body: { board: payload } });
       board = data.board;
+      soldList();
       lockedSell = board.sell.length;
       lockedBuy = board.buy.length;
       renderBoard();

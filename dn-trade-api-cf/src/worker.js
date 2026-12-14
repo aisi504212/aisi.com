@@ -90,6 +90,16 @@ function normalizeRow(row) {
   };
 }
 
+// 已售出行：保留原微信号（放回时用），并记住来自出售还是购买
+function normalizeSoldRow(row) {
+  const r = normalizeRow(row);
+  return { ...r, from: row?.from === "buy" ? "buy" : "sell" };
+}
+
+function currentSold(board) {
+  return Array.isArray(board?.sold) ? board.sold.map(normalizeSoldRow) : [];
+}
+
 function rowsEqual(a, b) {
   return a.content === b.content && a.price === b.price && a.wechat === b.wechat;
 }
@@ -117,6 +127,8 @@ function sanitizeBoard(input, fallback) {
     buyTitle: String(b.buyTitle ?? fallback.buyTitle),
     sell: Array.isArray(b.sell) ? b.sell.map(normalizeRow) : fallback.sell,
     buy: Array.isArray(b.buy) ? b.buy.map(normalizeRow) : fallback.buy,
+    // 旧页面保存时不带 sold：保留已有的已售出，不清空
+    sold: Array.isArray(b.sold) ? b.sold.map(normalizeSoldRow) : currentSold(fallback),
     footer: foot.slice(0, 4),
     updatedAt: new Date().toISOString(),
   };
@@ -197,7 +209,7 @@ export default {
       const hmacSecret = await getHmacSecret(env);
       if (request.method === "GET" && (path === "/api/board" || path === "/board")) {
         const state = await getState(env);
-        return json({ ok: true, board: state.board });
+        return json({ ok: true, board: { ...state.board, sold: currentSold(state.board) } });
       }
 
       if (request.method === "POST" && (path === "/api/login" || path === "/login")) {
@@ -247,11 +259,12 @@ export default {
           if (sellNext.length === current.sell.length && buyNext.length === current.buy.length) {
             return json({ ok: false, error: "没有新的行可保存" }, 400);
           }
-          // ignore any title/footer changes from editor
+          // ignore any title/footer/sold changes from editor: 已售出只能由管理员改
           const next = {
             ...current,
             sell: sellNext.map(normalizeRow),
             buy: buyNext.map(normalizeRow),
+            sold: currentSold(current),
             updatedAt: new Date().toISOString(),
           };
           state.board = next;
