@@ -11,7 +11,7 @@
   button, .fileish { border: 0; border-radius: 8px; padding: 12px 18px; font-size: 16px; font-family: inherit; cursor: pointer; }
   #saveBtn { background: #d4a24a; color: #1b2430; font-weight: 700; }
   #saveNet, #loginBtn, #addEditorBtn { background: #3d7ea6; color: #fff; font-weight: 700; }
-  #addSell, #addBuy, #delSell, #delBuy, #logoutBtn, #revokeBtn { background: #243646; color: #f4efe4; }
+  #addSell, #addBuy, #addSold, #delSell, #delBuy, #logoutBtn, #revokeBtn { background: #243646; color: #f4efe4; }
   input[type="text"], input[type="password"] {
     border: 1px solid #3a5163; background: #1c2c3a; color: #f4efe4; border-radius: 8px;
     padding: 12px 14px; font-size: 16px; font-family: inherit; min-width: 160px; flex: 1;
@@ -84,6 +84,7 @@
     <button id="saveNet" type="button" hidden>保存到网上</button>
     <button id="addSell" type="button" hidden>出售加一行</button>
     <button id="addBuy" type="button" hidden>购买加一行</button>
+    <button id="addSold" type="button" hidden>已售出加一行</button>
   </div>
   <div class="actions"><span id="status" class="ok"></span><span id="error" class="err"></span></div>
 
@@ -161,6 +162,7 @@
     document.getElementById("saveNet").hidden = !canEdit;
     document.getElementById("addSell").hidden = !canEdit;
     document.getElementById("addBuy").hidden = !canEdit;
+    document.getElementById("addSold").hidden = !isAdmin;
     document.getElementById("logoutBtn").hidden = role === "viewer";
     document.getElementById("adminbar").hidden = !isAdmin;
     document.getElementById("editorsBox").hidden = !isAdmin;
@@ -366,6 +368,22 @@
         from: "sell",
       });
     });
+    if (role === "admin") {
+      // 页面上有、但 board.sold 里没有对应下标的已售出行（例如手动加的行）也读回来
+      var known = soldList().length;
+      Array.prototype.forEach.call(soldBody.querySelectorAll("tr"), function (tr) {
+        var i = parseInt(tr.getAttribute("data-idx"), 10);
+        if (!(i >= 0 && i < known)) {
+          var tds = tr.querySelectorAll("td");
+          sold.push({
+            content: (tds[0] && tds[0].textContent || "").trim(),
+            price: (tds[1] && tds[1].textContent || "").trim(),
+            wechat: (tr.getAttribute("data-wechat") || "").trim(),
+            from: "sell",
+          });
+        }
+      });
+    }
     var footPs = Array.prototype.map.call(foot.querySelectorAll("p"), function (p) { return p.textContent.trim(); });
     return {
       version: 1,
@@ -515,6 +533,17 @@
     var n = board.sell.length + 1;
     board.sell.push({ content: n + ". 内容", price: "xx元", wechat: "xxx" });
     renderBoard();
+  });
+  document.getElementById("addSold").addEventListener("click", function () {
+    if (role !== "admin") return;
+    board = readBoardFromDom();
+    // 先写进 board.sold（from=sell），这样保存时能按 data-idx 读回这一行
+    soldList().push({ content: "内容", price: "xx元", wechat: "", from: "sell" });
+    setError("");
+    renderBoard();
+    var last = soldBody.querySelector("tr:last-child td");
+    if (last) last.focus();
+    setStatus("已在「已售出」最后加一行，改好内容和价格后点「保存到网上」。");
   });
   document.getElementById("addBuy").addEventListener("click", function () {
     board = readBoardFromDom();
