@@ -124,6 +124,16 @@ function sanitizeBoard(input, fallback) {
 
 const DEFAULT_BOARD = {"version":1,"title":"龙之谷交易信息","subtitle":"经典大区 2010　　找我担保 微信ailove3435","sellTitle":"出售","buyTitle":"购买","sell":[{"content":"1. 金币 5000万","price":"xx元","wechat":"xxx"},{"content":"2. 装备 XX +12","price":"xx元","wechat":"xxx"},{"content":"3. 账号出售 职业 / 等级","price":"xx元","wechat":"xxx"}],"buy":[{"content":"1. 金币 1亿","price":"xx元","wechat":"xxx"},{"content":"2. 装备 XX +13","price":"面议","wechat":"xxx"}],"footer":["也可以双方自行交易，风险自负。","账号出售只写职业、等级，不要写密码。"],"updatedAt":"2026-12-14T06:39:48.902Z"};
 
+async function getHmacSecret(env) {
+  const cur = await env.BOARD.get("hmacSecret");
+  if (cur) return cur;
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const secret = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  await env.BOARD.put("hmacSecret", secret);
+  return secret;
+}
+
 async function getState(env) {
   const raw = await env.BOARD.get("state", "json");
   if (raw && raw.board) return raw;
@@ -184,6 +194,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
     try {
+      const hmacSecret = await getHmacSecret(env);
       if (request.method === "GET" && (path === "/api/board" || path === "/board")) {
         const state = await getState(env);
         return json({ ok: true, board: state.board });
@@ -196,18 +207,18 @@ export default {
         const state = await getState(env);
         const hash = await sha256Hex(password);
         if (hash === state.adminHash || hash === env.ADMIN_HASH) {
-          const token = await makeToken(env.HMAC_SECRET, "admin");
+          const token = await makeToken(hmacSecret, "admin");
           return json({ ok: true, role: "admin", token });
         }
         if (state.editors[hash]) {
-          const token = await makeToken(env.HMAC_SECRET, "editor");
+          const token = await makeToken(hmacSecret, "editor");
           return json({ ok: true, role: "editor", token, label: state.editors[hash].label || "编辑" });
         }
         return json({ ok: false, error: "密码或授权码不对" }, 401);
       }
 
       if (request.method === "POST" && (path === "/api/save" || path === "/save")) {
-        const session = await readToken(env.HMAC_SECRET, request.headers.get("authorization") || "");
+        const session = await readToken(hmacSecret, request.headers.get("authorization") || "");
         if (!session) return json({ ok: false, error: "请先授权登录" }, 401);
         const body = await request.json().catch(() => ({}));
         const state = await getState(env);
@@ -253,7 +264,7 @@ export default {
       }
 
       if (request.method === "GET" && (path === "/api/editors" || path === "/editors")) {
-        const session = await readToken(env.HMAC_SECRET, request.headers.get("authorization") || "");
+        const session = await readToken(hmacSecret, request.headers.get("authorization") || "");
         if (!session || session.role !== "admin") return json({ ok: false, error: "需要管理员" }, 401);
         const state = await getState(env);
         const list = Object.entries(state.editors).map(([hash, info]) => ({
@@ -265,7 +276,7 @@ export default {
       }
 
       if (request.method === "POST" && (path === "/api/editors" || path === "/editors")) {
-        const session = await readToken(env.HMAC_SECRET, request.headers.get("authorization") || "");
+        const session = await readToken(hmacSecret, request.headers.get("authorization") || "");
         if (!session || session.role !== "admin") return json({ ok: false, error: "需要管理员" }, 401);
         const body = await request.json().catch(() => ({}));
         const action = String(body.action || "");
