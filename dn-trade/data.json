@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "title": "龙之谷交易信息",
+  "subtitle": "经典大区 2010　　找我担保 微信ailove3435",
+  "sellTitle": "出售",
+  "buyTitle": "购买",
+  "sell": [
+    {
+      "content": "1. 金币 5000万",
+      "price": "xx元",
+      "wechat": "xxx"
+    },
+    {
+      "content": "2. 装备 XX +12",
+      "price": "xx元",
+      "wechat": "xxx"
+    },
+    {
+      "content": "3. 账号出售 职业 / 等级",
+      "price": "xx元",
+      "wechat": "xxx"
+    },
+    {
+      "content": "4. 测试追加",
+      "price": "1元",
+      "wechat": "testwx"
+    }
+  ],
+  "buy": [
+    {
+      "content": "1. 金币 1亿",
+      "price": "xx元",
+      "wechat": "xxx"
+    },
+    {
+      "content": "2. 装备 XX +13",
+      "price": "面议",
+      "wechat": "xxx"
+    }
+  ],
+  "footer": [
+    "也可以双方自行交易，风险自负。",
+    "账号出售只写职业、等级，不要写密码。"
+  ],
+  "updatedAt": "2026-12-14T06:44:16.180Z"
+}
