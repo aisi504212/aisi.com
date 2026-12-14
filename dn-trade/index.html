@@ -99,6 +99,13 @@
         <tbody id="sellBody"></tbody>
       </table>
     </div>
+    <div class="sec" id="buySec">
+      <div class="bar buy" data-k="buyTitle">购买</div>
+      <table>
+        <tr><th>内容</th><th>价格</th><th>微信</th><th class="rowdel" id="buyDelHead" hidden></th></tr>
+        <tbody id="buyBody"></tbody>
+      </table>
+    </div>
     <div class="sec" id="soldSec" hidden>
       <div class="bar sold" id="soldTitle">已售出</div>
       <table>
@@ -106,13 +113,6 @@
         <tbody id="soldBody"></tbody>
       </table>
       <div class="donempty" id="soldEmpty" hidden>还没有已售出的记录。出售里某一行成交后，点那一行右边的「已售」，再点「保存到网上」。</div>
-    </div>
-    <div class="sec" id="buySec">
-      <div class="bar buy" data-k="buyTitle">购买</div>
-      <table>
-        <tr><th>内容</th><th>价格</th><th>微信</th><th class="rowdel" id="buyDelHead" hidden></th></tr>
-        <tbody id="buyBody"></tbody>
-      </table>
     </div>
     <div class="foot" id="foot"></div>
   </div>
@@ -146,7 +146,7 @@
   function hintForRole() {
     var el = document.getElementById("hint");
     if (role === "admin") {
-      el.textContent = "管理员模式：可以改已有内容、加行，并删指定的那一行，比如第一行。出售里某一行成交了，点那一行右边的「已售」，它会移到「出售」下面的「已售出」。标错了可以在「已售出」里点「放回出售」。改完点「保存到网上」。下面可以给别人发授权码；被授权的人只能添加新行。";
+      el.textContent = "管理员模式：可以改已有内容、加行，并删指定的那一行，比如第一行。出售里某一行成交了，点那一行右边的「已售」，它会移到最后的「已售出」。标错了可以在「已售出」里点「放回出售」。改完点「保存到网上」。下面可以给别人发授权码；被授权的人只能添加新行。";
     } else if (role === "editor") {
       el.textContent = "已授权：只能添加新的出售/购买行，不能改或删已经有的内容。加完点「保存到网上」。任何人仍可「保存为图片」。";
     } else {
