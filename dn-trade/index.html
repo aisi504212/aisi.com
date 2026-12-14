@@ -96,8 +96,8 @@
     </div>
 
     <div class="foot">
-      <p contenteditable="true">看中哪一条，直接加对方微信。</p>
-      <p contenteditable="true">要发布的人，把信息发给群主，由群主更新这张图。</p>
+      <p contenteditable="true">需要担保请找我，担保费统一 9 元。</p>
+      <p contenteditable="true">也可以双方自行交易，风险自负。</p>
       <p class="gold" contenteditable="true">账号出售只写职业、等级，不要写密码。</p>
     </div>
   </div>
@@ -137,6 +137,17 @@
     var saved = localStorage.getItem(key);
     if (saved) board.innerHTML = saved;
   } catch (e) {}
+  
+  try {
+    var saved2 = localStorage.getItem(key);
+    if (saved2 && saved2.indexOf("看中哪一条，直接加对方微信。") !== -1) {
+      saved2 = saved2.replace("看中哪一条，直接加对方微信。", "需要担保请找我，担保费统一 9 元。");
+      saved2 = saved2.replace("要发布的人，把信息发给群主，由群主更新这张图。", "也可以双方自行交易，风险自负。");
+      localStorage.setItem(key, saved2);
+      board.innerHTML = saved2;
+    }
+  } catch (e) {}
+
   board.addEventListener("input", function () {
     try { localStorage.setItem(key, board.innerHTML); } catch (e) {}
   });
