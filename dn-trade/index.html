@@ -13,6 +13,7 @@
   #addSell, #addBuy { background: #243646; color: #f4efe4; }
   .board { width: min(720px, calc(100% - 24px)); margin: 12px auto 24px; background: #14202b; }
   .head { background: #1e3a4c; padding: 28px 40px 22px; border-bottom: 6px solid #d4a24a; }
+  .guarantee { margin: 0 0 8px; color: #f0c36a; font-size: 26px; font-weight: 700; }
   h1 { margin: 0; font-size: 44px; font-weight: 700; }
   .sub { margin-top: 10px; color: #d4a24a; font-size: 22px; }
   .sec { margin: 22px 28px 0; }
@@ -47,6 +48,7 @@
   </div>
   <div class="board" id="board">
     <div class="head">
+      <div class="guarantee" contenteditable="true">找我担保 XXXX</div>
       <h1 contenteditable="true">龙之谷交易信息</h1>
       <div class="sub" contenteditable="true">经典大区 2010</div>
     </div>
@@ -145,6 +147,21 @@
       saved2 = saved2.replace("要发布的人，把信息发给群主，由群主更新这张图。", "也可以双方自行交易，风险自负。");
       localStorage.setItem(key, saved2);
       board.innerHTML = saved2;
+    }
+  } catch (e) {}
+
+  
+  try {
+    if (!board.querySelector(".guarantee")) {
+      var head = board.querySelector(".head");
+      if (head) {
+        var g = document.createElement("div");
+        g.className = "guarantee";
+        g.setAttribute("contenteditable", "true");
+        g.textContent = "找我担保 XXXX";
+        head.insertBefore(g, head.firstChild);
+        try { localStorage.setItem(key, board.innerHTML); } catch (e) {}
+      }
     }
   } catch (e) {}
 
