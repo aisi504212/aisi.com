@@ -31,7 +31,10 @@
   th { text-align: left; color: #8aa0b2; font-size: 16px; font-weight: 400; padding: 4px 12px; }
   td { background: #1c2c3a; padding: 14px 12px; font-size: 22px; }
   tr td:first-child { border-radius: 8px 0 0 8px; font-weight: 700; }
-  tr td:last-child { border-radius: 0 8px 8px 0; }
+  tr td:nth-child(3) { border-radius: 0 8px 8px 0; }
+  td.rowdel { background: transparent; padding: 4px 0 4px 8px; width: 1%; white-space: nowrap; border-radius: 0; }
+  td.rowdel button { padding: 8px 10px; font-size: 14px; background: #243646; color: #f4efe4; }
+  body.capturing td.rowdel, body.capturing th.rowdel { display: none; }
   .price { color: #f0c36a; font-weight: 700; }
   .foot { margin-top: 28px; background: #1e3a4c; border-top: 6px solid #d4a24a; padding: 22px 40px 26px; }
   .foot p { margin: 6px 0; font-size: 20px; }
@@ -74,8 +77,6 @@
     <button id="saveNet" type="button" hidden>保存到网上</button>
     <button id="addSell" type="button" hidden>出售加一行</button>
     <button id="addBuy" type="button" hidden>购买加一行</button>
-    <button id="delSell" type="button" hidden>出售删最后一行</button>
-    <button id="delBuy" type="button" hidden>购买删最后一行</button>
   </div>
   <div class="actions"><span id="status" class="ok"></span><span id="error" class="err"></span></div>
 
@@ -87,14 +88,14 @@
     <div class="sec" id="sellSec">
       <div class="bar sell" data-k="sellTitle">出售</div>
       <table>
-        <tr><th>内容</th><th>价格</th><th>微信</th></tr>
+        <tr><th>内容</th><th>价格</th><th>微信</th><th class="rowdel" id="sellDelHead" hidden></th></tr>
         <tbody id="sellBody"></tbody>
       </table>
     </div>
     <div class="sec" id="buySec">
       <div class="bar buy" data-k="buyTitle">购买</div>
       <table>
-        <tr><th>内容</th><th>价格</th><th>微信</th></tr>
+        <tr><th>内容</th><th>价格</th><th>微信</th><th class="rowdel" id="buyDelHead" hidden></th></tr>
         <tbody id="buyBody"></tbody>
       </table>
     </div>
@@ -109,7 +110,7 @@
 <script src="./html2canvas.min.js"></script>
 <script>
 (function () {
-  var API_BASE = window.DN_TRADE_API || localStorage.getItem("dn-trade-api") || "https://dn-trade-board.aisi504212.workers.dev";
+  var API_BASE = window.DN_TRADE_API || localStorage.getItem("dn-trade-api") || "https://dn-trade-board.pages.dev";
   var SESSION_KEY = "dn-trade-session-v2";
   var boardEl = document.getElementById("board");
   var sellBody = document.getElementById("sellBody");
@@ -127,7 +128,7 @@
   function hintForRole() {
     var el = document.getElementById("hint");
     if (role === "admin") {
-      el.textContent = "管理员模式：可以改已有内容、加行、删行，并保存到网上。下面可以给别人发授权码；被授权的人只能添加新行。";
+      el.textContent = "管理员模式：可以改已有内容、加行，并删指定的那一行，比如第一行。改完点「保存到网上」。下面可以给别人发授权码；被授权的人只能添加新行。";
     } else if (role === "editor") {
       el.textContent = "已授权：只能添加新的出售/购买行，不能改或删已经有的内容。加完点「保存到网上」。任何人仍可「保存为图片」。";
     } else {
@@ -142,8 +143,6 @@
     document.getElementById("saveNet").hidden = !canEdit;
     document.getElementById("addSell").hidden = !canEdit;
     document.getElementById("addBuy").hidden = !canEdit;
-    document.getElementById("delSell").hidden = !isAdmin;
-    document.getElementById("delBuy").hidden = !isAdmin;
     document.getElementById("logoutBtn").hidden = role === "viewer";
     document.getElementById("adminbar").hidden = !isAdmin;
     document.getElementById("editorsBox").hidden = !isAdmin;
@@ -160,10 +159,15 @@
     var locked = role === "viewer" || (role === "editor" && idx < (kind === "sell" ? lockedSell : lockedBuy));
     var ce = locked ? "false" : "true";
     var cls = locked ? " locked" : "";
+    var del = "";
+    if (role === "admin") {
+      del = '<td class="rowdel"><button type="button" data-del-kind="' + kind + '" data-del-idx="' + idx + '">删除</button></td>';
+    }
     return '<tr class="' + cls + '" data-kind="' + kind + '" data-idx="' + idx + '">' +
       '<td contenteditable="' + ce + '">' + escapeHtml(row.content) + "</td>" +
       '<td class="price" contenteditable="' + ce + '">' + escapeHtml(row.price) + "</td>" +
       '<td contenteditable="' + ce + '">' + escapeHtml(row.wechat) + "</td>" +
+      del +
       "</tr>";
   }
 
@@ -181,6 +185,25 @@
     boardEl.querySelectorAll("[data-k]").forEach(function (el) { el.setAttribute("contenteditable", titleEditable); });
     sellBody.innerHTML = board.sell.map(function (r, i) { return rowHtml(r, i, "sell"); }).join("");
     buyBody.innerHTML = board.buy.map(function (r, i) { return rowHtml(r, i, "buy"); }).join("");
+    var showDel = role === "admin";
+    document.getElementById("sellDelHead").hidden = !showDel;
+    document.getElementById("buyDelHead").hidden = !showDel;
+    boardEl.querySelectorAll("[data-del-idx]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var kind = btn.getAttribute("data-del-kind");
+        var idx = parseInt(btn.getAttribute("data-del-idx"), 10);
+        board = readBoardFromDom();
+        var rows = kind === "buy" ? board.buy : board.sell;
+        if (rows.length <= 1) {
+          setError("至少保留一行");
+          return;
+        }
+        rows.splice(idx, 1);
+        setError("");
+        renderBoard();
+        setStatus("已删掉这一行。确认后点「保存到网上」，别人刷新才会看到。");
+      });
+    });
     foot.innerHTML = (board.footer || []).map(function (t, i) {
       var gold = i === 1 ? ' class="gold"' : "";
       var ce = role === "admin" ? "true" : "false";
@@ -349,18 +372,6 @@
     board.buy.push({ content: n + ". 内容", price: "xx元", wechat: "xxx" });
     renderBoard();
   });
-  document.getElementById("delSell").addEventListener("click", function () {
-    board = readBoardFromDom();
-    if (board.sell.length <= 1) return;
-    board.sell.pop();
-    renderBoard();
-  });
-  document.getElementById("delBuy").addEventListener("click", function () {
-    board = readBoardFromDom();
-    if (board.buy.length <= 1) return;
-    board.buy.pop();
-    renderBoard();
-  });
 
   document.getElementById("saveNet").addEventListener("click", async function () {
     setError(""); setStatus("正在保存…");
@@ -381,7 +392,9 @@
     btn.textContent = "正在生成…";
     var active = document.activeElement;
     if (active && active.blur) active.blur();
+    document.body.classList.add("capturing");
     html2canvas(boardEl, { backgroundColor: "#14202b", scale: 2, useCORS: true }).then(function (canvas) {
+      document.body.classList.remove("capturing");
       var url = canvas.toDataURL("image/png");
       var img = document.getElementById("shot");
       img.src = url;
@@ -396,6 +409,7 @@
       btn.textContent = "保存为图片";
       document.getElementById("result").scrollIntoView({ behavior: "smooth", block: "start" });
     }).catch(function () {
+      document.body.classList.remove("capturing");
       btn.disabled = false;
       btn.textContent = "保存为图片";
       alert("图片没有生成成功，请再点一次。");
